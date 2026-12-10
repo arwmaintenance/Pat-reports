@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PAT Reports</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PAT Reports">
+<meta name="theme-color" content="#1f5fbf">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#1b2430;--mute:#667085;--line:#cfd4dc;--acc:#1f5fbf;--ok:#16794a;--bad:#b42318;--shade:#e9ecf0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151b;--card:#1a2029;--ink:#e8ecf2;--mute:#9aa4b2;--line:#364050;--acc:#4c8dff;--ok:#3ecf8e;--bad:#ff6b5e;--shade:#232b36}}
+:root[data-theme="dark"]{--bg:#11151b;--card:#1a2029;--ink:#e8ecf2;--mute:#9aa4b2;--line:#364050;--acc:#4c8dff;--ok:#3ecf8e;--bad:#ff6b5e;--shade:#232b36}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*:before,*:after{box-sizing:inherit}
+body{margin:0;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:1200px;margin:0 auto;padding:14px}
+h1{font-size:22px;margin:8px 0 12px}h2{font-size:17px;margin:20px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+button,input,textarea{font:inherit;color:inherit}
+button{background:var(--acc);color:#fff;border:0;border-radius:9px;padding:10px 14px;min-height:44px;cursor:pointer}
+button:disabled{opacity:.4}
+button.g{background:transparent;color:var(--acc);border:1px solid var(--line)}
+button.x{min-height:36px;padding:4px 10px;color:var(--bad)}
+input,textarea{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;min-width:0}
+.item{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);margin-bottom:8px;border-radius:12px;padding:14px}
+.sub{color:var(--mute);font-size:14px}
+.hd{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-bottom:10px}
+.hd label{display:block;font-size:12px;color:var(--mute);margin-bottom:2px}
+.hd input{width:100%}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;table-layout:fixed;width:1142px;background:var(--card)}
+th{font-size:11px;font-weight:600;background:var(--shade);border:1px solid var(--line);padding:5px 3px}
+td{border:1px solid var(--line);padding:0;height:38px;vertical-align:middle}
+td.id{text-align:center;font-size:13px;color:var(--mute)}
+td input,td select{display:block;width:100%;height:36px;line-height:36px;border:0;border-radius:0;padding:0 5px;background:transparent;font:inherit;color:inherit}
+td select{padding:0 2px}
+td select option{background:var(--card);color:var(--ink)}
+td.pf{text-align:center;font-weight:700;font-size:20px;cursor:pointer;user-select:none}
+.p{color:var(--ok)}.f{color:var(--bad)}.au{opacity:.5}
+.hint{margin:8px 0}
+@media print{
+:root{--bg:#fff!important;--card:#fff!important;--ink:#000!important;--mute:#333!important;--line:#000!important;--shade:#ddd!important;--ok:#000!important;--bad:#000!important}
+@page{size:A4 landscape;margin:8mm 8mm 12mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font:10px system-ui,sans-serif;color:#000}}
+.np,col.np,th.np,td.np{display:none!important}
+main{padding:0;max-width:none}
+h1{font-size:18px;margin:0 0 6px}
+.tw{overflow:visible;border:0}
+table{width:100%;font-size:9px}
+th{font-size:7.5px}
+td{height:22px}
+td input,td select,.hd input{border:0;padding:0 2px;font-size:10px;-webkit-appearance:none;appearance:none}
+td input,td select{height:20px;line-height:20px}
+.hd input{padding:2px}
+input[type=date]{-webkit-appearance:none;appearance:none}
+input[type=date]::-webkit-calendar-picker-indicator,input[type=date]::-webkit-inner-spin-button{display:none}
+.hd{grid-template-columns:repeat(5,1fr);gap:0}
+.hd>div{border:1px solid #000;padding:2px}
+.hd label{font-size:8px}
+td.pf{font-size:14px}
+.au{opacity:1}
+}
+</style>
+</head>
+<body>
+<main></main>
+<script>
+const KEY='pat-reports-v1',$=s=>document.querySelector(s);
+const E=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const p2=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const addYear=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);return iso(new Date(y+1,m-1,d))};
+const fd=s=>s?s.split('-').reverse().join('/'):'';
+let db;try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+db=db&&(db.props||db.landlords)?db:{props:[],tester:{make:'Martindale',model:'HPAT 600',serial:'',eng:'Miguel'}};
+const mig=o=>{
+  if(o.landlords){o.props=o.props||[];o.landlords.forEach(l=>l.props.forEach(p=>{p.cust=l.name;p.contact=l.contact||'';o.props.push(p)}));delete o.landlords}
+  if(!o.props)o.props=[];
+  if(!o.tester)o.tester={make:'Martindale',model:'HPAT 600',serial:'',eng:'Miguel'};
+};
+mig(db);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+save();
+const FK=['desc','loc','man','ser','cls','fuse','ebc','ebo','ins','load','leak','com'];
+const NUM=['fuse','ebc','ebo','ins','load','leak'];
+const NR=()=>{const r={id:uid(),pf:''};FK.forEach(k=>r[k]='');return r};
+let nav={v:'home'};
+const gp=()=>db.props.find(p=>p.id==nav.p),gv=()=>gp().visits.find(v=>v.id==nav.i);
+
+/* Suggested pass/fail from the readings entered. Class II = 2 or II, anything else is treated as Class I. */
+function auto(r){
+  const c2=/2|II/i.test(r.cls);
+  const n=x=>{const v=parseFloat(String(x).replace(',','.').replace(/[<>]/g,''));return isNaN(v)?null:v};
+  const eb=n(r.ebo),ins=n(r.ins),lk=n(r.leak);let seen=0,fails=0;
+  if(eb!==null){seen++;if(eb>0.1)fails++}
+  if(ins!==null){seen++;if(ins<(c2?2:1))fails++}
+  if(lk!==null){seen++;if(lk>(c2?0.25:3.5))fails++}
+  return seen?(fails?'f':'p'):'';
+}
+const cnt=v=>{let p=0,f=0;v.rows.forEach(r=>{const s=r.pf||auto(r);if(s=='p')p++;if(s=='f')f++});return p+' pass, '+f+' fail'};
+
+function R(top){
+  const m=$('main');
+  ({home:H,pr:P,vis:V})[nav.v](m);
+  if(top)scrollTo(0,0);
+}
+const go=n=>{nav=n;R(true)};
+
+function H(m){
+  const t=db.tester;
+  m.innerHTML=`<h1>PAT reports</h1>
+<div class="card"><b>Tester defaults</b>
+<div class="row" style="margin-top:8px">${[['make','Make'],['model','Model'],['serial','Serial no.'],['eng','Engineer']].map(([k,n])=>`<label class="sub">${n}<br><input data-t="${k}" value="${E(t[k])}"></label>`).join('')}</div>
+<div class="sub" style="margin-top:6px">The calibration date is never saved. Enter it on every report.</div></div>
+<h2>Properties</h2>
+${[...db.props].sort((a,b)=>a.addr.localeCompare(b.addr,undefined,{numeric:true})).map(p=>{const last=[...p.visits].sort((a,b)=>b.date.localeCompare(a.date))[0];return`<button class="item" data-a="pr" data-id="${p.id}"><span><b>${E(p.addr)}</b><br><span class="sub">${p.visits.length} ${p.visits.length==1?'visit':'visits'}${last?' · last tested '+fd(last.date):''}</span></span><span>›</span></button>`}).join('')||'<p class="sub">No properties yet. Add the first one below.</p>'}
+<div class="card"><div class="row"><input id="a1" placeholder="Property address" style="flex:1 1 240px"><button data-a="addp">Add property</button></div></div>
+<h2>Backup</h2>
+<div class="card"><p class="sub" style="margin-top:0">Your data is stored only in this browser. Now and then, show the backup text and paste it somewhere safe, like a note or an email to yourself.</p>
+<textarea id="bk" rows="3" style="width:100%"></textarea>
+<div class="row" style="margin-top:8px"><button class="g" data-a="exp">Show backup text</button><button class="g" data-a="imp">Restore from text</button></div></div>`;
+}
+
+function P(m){
+  const p=gp(),vs=[...p.visits].sort((a,b)=>b.date.localeCompare(a.date));
+  m.innerHTML=`<button class="g" data-a="home">‹ Properties</button>
+<h1>${E(p.addr)}</h1>
+<div class="card"><div class="row"><label class="sub" style="flex:1 1 260px">Address<br><input data-p="addr" value="${E(p.addr)}" style="width:100%"></label><label class="sub" style="flex:1 1 180px">Customer (optional)<br><input data-p="cust" value="${E(p.cust)}" style="width:100%"></label><label class="sub" style="flex:1 1 160px">Contact name (optional)<br><input data-p="contact" value="${E(p.contact)}" style="width:100%"></label></div><div class="sub" style="margin-top:6px">Customer and contact fill in on new visits when you know them. Leave them blank if you don't.</div></div>
+<div class="row" style="margin:10px 0"><button data-a="newv" data-c="1"${vs.length?'':' disabled'}>New visit, copy last appliances</button><button class="g" data-a="newv">New blank visit</button></div>
+<h2>Test history</h2>
+${vs.map(v=>`<button class="item" data-a="vis" data-id="${v.id}"><span><b>${fd(v.date)}</b><br><span class="sub">${v.rows.filter(r=>r.desc).length} appliances · ${cnt(v)}</span></span><span>›</span></button>`).join('')||'<p class="sub">No visits yet.</p>'}
+<button class="g" data-a="dp">Delete property</button>`;
+}
+
+const SEL={fuse:['13','10','5','3','Skip'],cls:['I','II']};
+const CELL=(k,r)=>{
+  if(!SEL[k])return`<input data-k="${k}" value="${E(r[k])}"${NUM.includes(k)?' inputmode="decimal"':''}>`;
+  const o=SEL[k].slice();if(r[k]&&!o.includes(r[k]))o.push(r[k]);
+  return`<select data-k="${k}"><option value=""></option>${o.map(x=>`<option value="${E(x)}"${x==r[k]?' selected':''}>${E(x)}</option>`).join('')}</select>`;
+};
+function RH(r,i){
+  const s=r.pf||auto(r),au=r.pf?'':' au';
+  return`<tr data-i="${i}"><td class="id">${i+1}</td>${FK.map(k=>`<td>${CELL(k,r)}</td>`).join('')}<td class="pf pp p${au}" data-a="pf" data-x="p">${s=='p'?'✓':''}</td><td class="pf pq f${au}" data-a="pf" data-x="f">${s=='f'?'✗':''}</td><td class="np"><button class="g x" data-a="dr">×</button></td></tr>`;
+}
+function pfu(tr,r){
+  const s=r.pf||auto(r),au=r.pf?'':' au',a=tr.querySelector('.pp'),b=tr.querySelector('.pq');
+  a.textContent=s=='p'?'✓':'';b.textContent=s=='f'?'✗':'';
+  a.className='pf pp p'+au;b.className='pf pq f'+au;
+  sum();
+}
+function sum(){const v=gv(),e=$('#sum');if(v&&e)e.textContent=v.rows.filter(r=>r.desc).length+' appliances · '+cnt(v)}
+
+function V(m){
+  const p=gp(),v=gv();
+  const f=(k,n,t)=>`<div><label>${n}</label><input data-h="${k}" type="${t||'text'}" value="${E(v[k])}"></div>`;
+  m.innerHTML=`<div class="np"><button class="g" data-a="pr" data-id="${p.id}">‹ ${E(p.addr)}</button></div>
+<h1>Portable appliance test certificate</h1>
+<div class="hd">${f('cust','Customer')}${f('contact','Contact name')}${f('addr','Address')}${f('date','Date of test','date')}${f('next','Next test date','date')}${f('eng','Engineer')}${f('make','Make of PAT tester')}${f('model','Model')}${f('serial','Serial no.')}${f('cal','Date calibrated','date')}</div>
+<div class="tw"><table>
+<colgroup><col style="width:34px"><col style="width:150px"><col style="width:100px"><col style="width:100px"><col style="width:100px"><col style="width:44px"><col style="width:48px"><col style="width:62px"><col style="width:62px"><col style="width:62px"><col style="width:52px"><col style="width:52px"><col style="width:170px"><col style="width:36px"><col style="width:36px"><col class="np" style="width:34px"></colgroup>
+<thead><tr><th>ID</th><th>Description</th><th>Location</th><th>Manufacturer</th><th>Serial no.</th><th>Class</th><th>Fuse A</th><th>Earth bond test current</th><th>Earth bond Ω</th><th>Insulation MΩ</th><th>Load</th><th>Leak mA</th><th>Comments (01 fuse, 02 refit plug, 03 replace plug)</th><th>✓</th><th>✗</th><th class="np"></th></tr></thead>
+<tbody>${v.rows.map(RH).join('')}</tbody></table></div>
+<div class="sub hint" id="sum"></div>
+<div class="row np"><button class="g" data-a="addr" data-n="1">Add a row</button><button class="g" data-a="addr" data-n="5">Add 5 rows</button><button data-a="print">Print / save as PDF</button></div>
+<p class="sub np hint">Ticks and crosses in faded colour are suggested from the readings. Tap a tick or a cross to set it yourself, and tap it again to go back to the suggestion.</p>
+<button class="g np" data-a="dv">Delete this visit</button>`;
+  sum();
+}
+
+document.addEventListener('input',e=>{
+  const t=e.target,d=t.dataset;
+  if(d.t){db.tester[d.t]=t.value;save();return}
+  if(d.p){gp()[d.p]=t.value;save();return}
+  if(nav.v!='vis')return;
+  const v=gv();
+  if(d.h){
+    v[d.h]=t.value;
+    if(d.h=='date'&&!v.nm){v.next=addYear(t.value);$('[data-h="next"]').value=v.next}
+    if(d.h=='next')v.nm=1;
+    if(d.h=='make'||d.h=='model'||d.h=='serial')db.tester[d.h]=t.value;
+    save();
+  }else if(d.k){
+    const tr=t.closest('tr'),r=v.rows[+tr.dataset.i];
+    r[d.k]=t.value;
+    if(d.k=='fuse')r.fm=1;
+    if(d.k=='desc'&&!r.fuse&&!r.fm&&/washing|w\.?\s*machine|dryer|fridge|freez|dish\s*wash|microwave|kettle|toaster/i.test(t.value)){
+      r.fuse='13';tr.querySelector('[data-k="fuse"]').value='13';
+    }
+    pfu(tr,r);save();
+  }
+});
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;
+  const a=b.dataset.a,id=b.dataset.id;
+  const arm=msg=>{
+    if(b.dataset.arm)return true;
+    b.dataset.arm=1;const t=b.textContent;b.textContent=msg||'Tap again to delete';
+    setTimeout(()=>{delete b.dataset.arm;b.textContent=t},3000);return false;
+  };
+  if(a=='print')window.print();
+  else if(a=='home')go({v:'home'});
+  else if(a=='pr')go({v:'pr',p:id});
+  else if(a=='vis')go({v:'vis',p:nav.p,i:id});
+  else if(a=='addp'){
+    const n=$('#a1').value.trim();if(!n)return;
+    const p={id:uid(),addr:n,cust:'',contact:'',visits:[]};db.props.push(p);save();go({v:'pr',p:p.id});
+  }else if(a=='newv'){
+    const p=gp(),t=db.tester,d=iso(new Date());
+    const last=[...p.visits].sort((x,y)=>y.date.localeCompare(x.date))[0];
+    const rows=b.dataset.c&&last?last.rows.filter(r=>r.desc||r.man||r.ser).map(r=>{const n=NR();['desc','loc','man','ser','cls','fuse'].forEach(k=>n[k]=r[k]);return n}):[];
+    while(rows.length<15)rows.push(NR());
+    const v={id:uid(),cust:p.cust||'',contact:p.contact||'',addr:p.addr,date:d,next:addYear(d),eng:t.eng,sheet:'1',of:'1',make:t.make,model:t.model,serial:t.serial,cal:'',rows};
+    p.visits.push(v);save();go({v:'vis',p:nav.p,i:v.id});
+  }else if(a=='dp'){
+    if(!arm())return;db.props=db.props.filter(x=>x.id!=nav.p);save();go({v:'home'});
+  }else if(a=='dv'){
+    if(!arm())return;const p=gp();p.visits=p.visits.filter(x=>x.id!=nav.i);save();go({v:'pr',p:nav.p});
+  }else if(a=='addr'){
+    const v=gv();for(let i=0;i<+b.dataset.n;i++)v.rows.push(NR());save();R();
+  }else if(a=='dr'){
+    if(!arm('?'))return;const v=gv();v.rows.splice(+b.closest('tr').dataset.i,1);save();R();
+  }else if(a=='pf'){
+    const v=gv(),tr=b.closest('tr'),r=v.rows[+tr.dataset.i],x=b.dataset.x;
+    r.pf=r.pf==x?'':x;pfu(tr,r);save();
+  }else if(a=='exp'){
+    $('#bk').value=JSON.stringify(db);$('#bk').select();
+  }else if(a=='imp'){
+    let o;try{o=JSON.parse($('#bk').value)}catch(x){}
+    if(!o||!(Array.isArray(o.landlords)||Array.isArray(o.props))){b.textContent='That text is not a backup';setTimeout(()=>b.textContent='Restore from text',2500);return}
+    if(!arm('Tap again to replace all data'))return;
+    mig(o);db=o;save();R();
+  }
+});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+R();
+</script>
+</body>
+</html>
