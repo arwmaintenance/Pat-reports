@@ -88,8 +88,17 @@ const mig=o=>{
   if(!o.tester)o.tester={make:'Martindale',model:'HPAT 600',serial:'',eng:'Miguel'};
 };
 mig(db);
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
-save();
+const save=q=>{
+  if(!q){
+    try{
+      if(nav.v=='vis'){const v=gv();if(v)v.mt=Date.now()}
+      if(nav.p){const p=gp();if(p)p.mt=Date.now()}
+    }catch(e){}
+    try{if(sc().tok)sched()}catch(e){}
+  }
+  try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}
+};
+save(true);
 const FK=['desc','loc','man','ser','cls','fuse','ebo','ins','com'];
 const NUM=['fuse','ebo','ins'];
 const NR=()=>{const r={id:uid(),pf:''};FK.forEach(k=>r[k]='');return r};
@@ -123,8 +132,13 @@ function H(m){
 <h2>Properties</h2>
 ${[...db.props].sort((a,b)=>a.addr.localeCompare(b.addr,undefined,{numeric:true})).map(p=>{const last=[...p.visits].sort((a,b)=>b.date.localeCompare(a.date))[0];return`<button class="item" data-a="pr" data-id="${p.id}"><span><b>${E(p.addr)}</b><br><span class="sub">${p.visits.length} ${p.visits.length==1?'visit':'visits'}${last?' · last tested '+fd(last.date):''}</span></span><span>›</span></button>`}).join('')||'<p class="sub">No properties yet. Add the first one below.</p>'}
 <div class="card"><div class="row"><input id="a1" placeholder="Property address" style="flex:1 1 240px"><button data-a="addp">Add property</button></div></div>
+<h2>Sync</h2>
+<div class="card"><p class="sub" style="margin-top:0">Keeps a copy of your properties and tests in a private GitHub repository, and fetches them on other devices. It still works with no signal and syncs the next time you are online.</p>
+<div class="row"><label class="sub" style="flex:1 1 200px">Private repository (owner/name)<br><input id="sr" value="${E(sc().repo||'')}" placeholder="yourname/pat-data" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:100%"></label><label class="sub" style="flex:1 1 200px">Access token<br><input id="stk" type="password" placeholder="${sc().tok?'Saved. Type to replace.':'github_pat_...'}" autocapitalize="off" autocorrect="off" style="width:100%"></label></div>
+<div class="row" style="margin-top:8px"><button data-a="ssave">Save and sync</button><button class="g" data-a="snow">Sync now</button></div>
+<div class="sub" id="smsg" style="margin-top:6px">${sc().last?'Last synced '+fdt(sc().last):'Not synced yet.'}</div></div>
 <h2>Backup</h2>
-<div class="card"><p class="sub" style="margin-top:0">Your data is stored only on this device. Save a backup file now and then, and keep it in Files or iCloud Drive.</p>
+<div class="card"><p class="sub" style="margin-top:0">Your data is stored on this device. Save a backup file now and then, and keep it in Files or iCloud Drive.</p>
 <div class="row"><button data-a="bsave">Save backup file</button><button class="g" data-a="brest">Restore from file</button></div>
 <input type="file" id="bf" accept=".json,application/json" hidden>
 <div class="sub" style="margin-top:8px">Last backup: ${db.lb?fd(db.lb):'none yet'}</div>
@@ -183,7 +197,7 @@ function V(m){
 
 document.addEventListener('input',e=>{
   const t=e.target,d=t.dataset;
-  if(d.t){db.tester[d.t]=t.value;save();return}
+  if(d.t){db.tester[d.t]=t.value;db.tmt=Date.now();save();return}
   if(d.p){gp()[d.p]=t.value;save();return}
   if(nav.v!='vis')return;
   const v=gv();
@@ -191,7 +205,7 @@ document.addEventListener('input',e=>{
     v[d.h]=t.value;
     if(d.h=='date'&&!v.nm){v.next=addYear(t.value);$('[data-h="next"]').value=v.next}
     if(d.h=='next')v.nm=1;
-    if(d.h=='make'||d.h=='model'||d.h=='serial')db.tester[d.h]=t.value;
+    if(d.h=='make'||d.h=='model'||d.h=='serial'){db.tester[d.h]=t.value;db.tmt=Date.now()}
     save();
   }else if(d.k){
     const tr=t.closest('tr'),r=v.rows[+tr.dataset.i];
@@ -222,13 +236,13 @@ document.addEventListener('click',e=>{
   else if(a=='vis')go({v:'vis',p:nav.p,i:id});
   else if(a=='addp'){
     const n=$('#a1').value.trim();if(!n)return;
-    const p={id:uid(),addr:n,cust:'',contact:'',visits:[]};db.props.push(p);save();go({v:'pr',p:p.id});
+    const p={id:uid(),mt:Date.now(),addr:n,cust:'',contact:'',visits:[]};db.props.push(p);save();go({v:'pr',p:p.id});
   }else if(a=='newv'){
     const p=gp(),t=db.tester,d=iso(new Date());
     const last=[...p.visits].sort((x,y)=>y.date.localeCompare(x.date))[0];
     const rows=b.dataset.c&&last?last.rows.filter(r=>r.desc||r.man||r.ser).map(r=>{const n=NR();['desc','loc','man','ser','cls','fuse'].forEach(k=>n[k]=r[k]);return n}):[];
     while(rows.length<15)rows.push(NR());
-    const v={id:uid(),cust:p.cust||'',contact:p.contact||'',addr:p.addr,date:d,next:addYear(d),eng:t.eng,sheet:'1',of:'1',make:t.make,model:t.model,serial:t.serial,cal:'',rows};
+    const v={id:uid(),mt:Date.now(),cust:p.cust||'',contact:p.contact||'',addr:p.addr,date:d,next:addYear(d),eng:t.eng,sheet:'1',of:'1',make:t.make,model:t.model,serial:t.serial,cal:'',rows};
     p.visits.push(v);save();go({v:'vis',p:nav.p,i:v.id});
   }else if(a=='gt'){
     const tr=b.closest('tr'),r=gv().rows[+tr.dataset.i],inp=tr.querySelector('[data-k="ins"]');
@@ -239,7 +253,13 @@ document.addEventListener('click',e=>{
   }else if(a=='brest'){
     $('#bf').click();
   }else if(a=='bconf'){
-    if(!pend)return;mig(pend);db=pend;pend=null;save();R();msg('Backup restored.');
+    if(!pend)return;mig(pend);db=pend;pend=null;save(true);R();msg('Backup restored.');
+  }else if(a=='ssave'){
+    const o=sc(),repo=$('#sr').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/+$/,''),tok=$('#stk').value.trim()||o.tok||'';
+    if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!tok){smsg('Enter the repository as owner/name and paste the token.');return}
+    ssv({repo,tok,last:o.last,priv:(repo===o.repo&&tok===o.tok)?o.priv:undefined});sync(true);
+  }else if(a=='snow'){
+    sync(true);
   }else if(a=='sel'){
     nav.sel=nav.sel?null:[];R();
   }else if(a=='tog'){
@@ -248,11 +268,11 @@ document.addEventListener('click',e=>{
     const p=gp();nav.sel=nav.sel.length==p.visits.length?[]:p.visits.map(v=>v.id);R();
   }else if(a=='delsel'){
     if(!arm('Tap again to delete'))return;
-    const p=gp();p.visits=p.visits.filter(v=>!nav.sel.includes(v.id));nav.sel=null;save();R();
+    const p=gp();db.dl=db.dl||{};nav.sel.forEach(i=>db.dl[i]=Date.now());p.visits=p.visits.filter(v=>!nav.sel.includes(v.id));nav.sel=null;save();R();
   }else if(a=='dp'){
-    if(!arm())return;db.props=db.props.filter(x=>x.id!=nav.p);save();go({v:'home'});
+    if(!arm())return;(db.dl=db.dl||{})[nav.p]=Date.now();db.props=db.props.filter(x=>x.id!=nav.p);save();go({v:'home'});
   }else if(a=='dv'){
-    if(!arm())return;const p=gp();p.visits=p.visits.filter(x=>x.id!=nav.i);save();go({v:'pr',p:nav.p});
+    if(!arm())return;(db.dl=db.dl||{})[nav.i]=Date.now();const p=gp();p.visits=p.visits.filter(x=>x.id!=nav.i);save();go({v:'pr',p:nav.p});
   }else if(a=='addr'){
     const v=gv();for(let i=0;i<+b.dataset.n;i++)v.rows.push(NR());save();R();
   }else if(a=='dr'){
@@ -269,6 +289,7 @@ document.addEventListener('click',e=>{
     mig(o);db=o;save();R();
   }
 });
+
 const msg=t=>{const e=$('#bmsg');if(e)e.textContent=t};
 let pend=null;
 async function bsave(){
@@ -278,14 +299,14 @@ async function bsave(){
     const file=new File([blob],name,{type:'application/json'});
     if(navigator.canShare&&navigator.canShare({files:[file]})){
       await navigator.share({files:[file],title:name});
-      db.lb=iso(new Date());save();R();msg('Backup file created. If you chose Save to Files, it is safe there.');
+      db.lb=iso(new Date());save(true);R();msg('Backup file created. If you chose Save to Files, it is safe there.');
       return;
     }
   }catch(e){if(e&&e.name==='AbortError')return}
   const u=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(u),5000);
-  db.lb=iso(new Date());save();R();msg('Backup file saved to your Downloads.');
+  db.lb=iso(new Date());save(true);R();msg('Backup file saved to your Downloads.');
 }
 document.addEventListener('change',e=>{
   const t=e.target;if(t.id!=='bf')return;
@@ -301,6 +322,84 @@ document.addEventListener('change',e=>{
   };
   rd.readAsText(f);
 });
+
+/* ---- sync with a private GitHub repository ---- */
+const SK='pat-sync';
+const sc=()=>{try{return JSON.parse(localStorage.getItem(SK))||{}}catch(e){return{}}};
+const ssv=c=>{try{localStorage.setItem(SK,JSON.stringify(c))}catch(e){}};
+const smsg=t=>{const e=$('#smsg');if(e)e.textContent=t};
+const fdt=t=>{const d=new Date(t);return fd(iso(d))+' '+p2(d.getHours())+':'+p2(d.getMinutes())};
+let syncing=false,st;
+const sched=()=>{clearTimeout(st);st=setTimeout(()=>sync(false),15000)};
+function refresh(){
+  try{
+    const ae=(document.activeElement||{}).tagName||'';
+    if(/INPUT|SELECT|TEXTAREA/.test(ae))return;
+    R();
+  }catch(e){nav={v:'home'};R()}
+}
+/* Combine this device's data with the repository's, item by item. The newest edit wins, and deletions are remembered. */
+function merge(a,b){
+  const dl={};
+  [a.dl,b.dl].forEach(d=>{for(const k in d||{})dl[k]=Math.max(dl[k]||0,d[k])});
+  const live=it=>!(dl[it.id]&&dl[it.id]>=(it.mt||0));
+  const pick=(x,y)=>(x.mt||0)>=(y.mt||0)?x:y;
+  const by=(xs,ys,fn)=>{
+    const m=new Map();
+    (xs||[]).forEach(x=>m.set(x.id,x));
+    (ys||[]).forEach(y=>{const x=m.get(y.id);m.set(y.id,x?fn(x,y):y)});
+    return [...m.values()].filter(live);
+  };
+  const props=by(a.props,b.props,(x,y)=>Object.assign({},pick(x,y),{visits:by(x.visits,y.visits,pick)}));
+  props.forEach(p=>{p.visits=(p.visits||[]).filter(live)});
+  const t=(a.tmt||0)>=(b.tmt||0)?a:b;
+  return {props,dl,tester:t.tester||a.tester,tmt:t.tmt||0,lb:a.lb||b.lb};
+}
+async function sync(manual,retry){
+  const c=sc();
+  if(!c.repo||!c.tok){if(manual)smsg('Enter the repository and token first.');return}
+  if(!navigator.onLine){if(manual)smsg('No signal. Your changes are safe on this device and will sync later.');return}
+  if(syncing)return;
+  syncing=true;
+  if(manual)smsg('Syncing...');
+  const H={Authorization:'Bearer '+c.tok,Accept:'application/vnd.github+json'};
+  const api='https://api.github.com/repos/'+c.repo;
+  try{
+    if(!c.priv){
+      const r0=await fetch(api,{headers:H,cache:'no-store'});
+      if(!r0.ok)throw new Error(r0.status==401||r0.status==403||r0.status==404?'The repository or token was not recognised ('+r0.status+').':'GitHub said '+r0.status+'.');
+      const j0=await r0.json();
+      if(!j0.private){smsg('That repository is public. Use a private one so customer addresses are not visible to everyone.');syncing=false;return}
+      c.priv=true;ssv(c);
+    }
+    let sha=null,remote=null;
+    const r1=await fetch(api+'/contents/',{headers:H,cache:'no-store'});
+    if(r1.ok){
+      const l=await r1.json();
+      const f=Array.isArray(l)&&l.find(x=>x.name==='data.json');
+      if(f){
+        sha=f.sha;
+        const r2=await fetch(api+'/contents/data.json',{headers:{Authorization:H.Authorization,Accept:'application/vnd.github.raw+json'},cache:'no-store'});
+        if(!r2.ok)throw new Error('Could not read the saved data ('+r2.status+').');
+        remote=JSON.parse(await r2.text());
+      }
+    }else if(r1.status!==404)throw new Error('GitHub said '+r1.status+'.');
+    if(remote){mig(remote);db=merge(db,remote);save(true)}
+    const body={message:'Sync '+iso(new Date()),content:btoa(unescape(encodeURIComponent(JSON.stringify(db))))};
+    if(sha)body.sha=sha;
+    const w=await fetch(api+'/contents/data.json',{method:'PUT',headers:H,body:JSON.stringify(body)});
+    if((w.status===409||w.status===422)&&!retry){syncing=false;return sync(manual,true)}
+    if(!w.ok)throw new Error('Could not upload ('+w.status+').');
+    c.last=Date.now();ssv(c);
+    refresh();smsg('Synced '+fdt(c.last)+'.');
+  }catch(e){
+    smsg('Sync failed: '+((e&&e.message)||'check your signal.')+' Your data is safe on this device.');
+  }
+  syncing=false;
+}
+addEventListener('online',()=>sync(false));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync(false)});
+setTimeout(()=>sync(false),1500);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 R();
 </script>
