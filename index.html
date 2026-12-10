@@ -26,6 +26,7 @@ button{background:var(--acc);color:#fff;border:0;border-radius:9px;padding:10px 
 button:disabled{opacity:.4}
 button.g{background:transparent;color:var(--acc);border:1px solid var(--line)}
 button.x{min-height:36px;padding:4px 10px;color:var(--bad)}
+button.d{background:var(--bad)}
 input,textarea{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;min-width:0}
 .item{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);margin-bottom:8px;border-radius:12px;padding:14px}
 .sub{color:var(--mute);font-size:14px}
@@ -131,8 +132,9 @@ function P(m){
 <h1>${E(p.addr)}</h1>
 <div class="card"><div class="row"><label class="sub" style="flex:1 1 260px">Address<br><input data-p="addr" value="${E(p.addr)}" style="width:100%"></label><label class="sub" style="flex:1 1 180px">Customer (optional)<br><input data-p="cust" value="${E(p.cust)}" style="width:100%"></label><label class="sub" style="flex:1 1 160px">Contact name (optional)<br><input data-p="contact" value="${E(p.contact)}" style="width:100%"></label></div><div class="sub" style="margin-top:6px">Customer and contact fill in on new visits when you know them. Leave them blank if you don't.</div></div>
 <div class="row" style="margin:10px 0"><button data-a="newv" data-c="1"${vs.length?'':' disabled'}>New visit, copy last appliances</button><button class="g" data-a="newv">New blank visit</button></div>
-<h2>Test history</h2>
-${vs.map(v=>`<button class="item" data-a="vis" data-id="${v.id}"><span><b>${fd(v.date)}</b><br><span class="sub">${v.rows.filter(r=>r.desc).length} appliances · ${cnt(v)}</span></span><span>›</span></button>`).join('')||'<p class="sub">No visits yet.</p>'}
+<div class="row" style="justify-content:space-between;align-items:center"><h2>Test history</h2>${vs.length?`<button class="g" data-a="sel">${nav.sel?'Done':'Select tests'}</button>`:''}</div>
+${nav.sel&&vs.length?`<div class="row" style="margin-bottom:8px"><button class="g" data-a="selall">Select all</button><button class="d" data-a="delsel"${nav.sel.length?'':' disabled'}>Delete selected (${nav.sel.length})</button></div>`:''}
+${vs.map(v=>{const on=nav.sel&&nav.sel.includes(v.id);return`<button class="item" data-a="${nav.sel?'tog':'vis'}" data-id="${v.id}">${nav.sel?`<span style="font-size:24px;margin-right:12px">${on?'☑':'☐'}</span>`:''}<span style="flex:1"><b>${fd(v.date)}</b><br><span class="sub">${v.rows.filter(r=>r.desc).length} appliances · ${cnt(v)}</span></span>${nav.sel?'':'<span>›</span>'}</button>`}).join('')||'<p class="sub">No visits yet.</p>'}
 <button class="g" data-a="dp">Delete property</button>`;
 }
 
@@ -216,6 +218,15 @@ document.addEventListener('click',e=>{
     while(rows.length<15)rows.push(NR());
     const v={id:uid(),cust:p.cust||'',contact:p.contact||'',addr:p.addr,date:d,next:addYear(d),eng:t.eng,sheet:'1',of:'1',make:t.make,model:t.model,serial:t.serial,cal:'',rows};
     p.visits.push(v);save();go({v:'vis',p:nav.p,i:v.id});
+  }else if(a=='sel'){
+    nav.sel=nav.sel?null:[];R();
+  }else if(a=='tog'){
+    const i=nav.sel.indexOf(id);if(i<0)nav.sel.push(id);else nav.sel.splice(i,1);R();
+  }else if(a=='selall'){
+    const p=gp();nav.sel=nav.sel.length==p.visits.length?[]:p.visits.map(v=>v.id);R();
+  }else if(a=='delsel'){
+    if(!arm('Tap again to delete'))return;
+    const p=gp();p.visits=p.visits.filter(v=>!nav.sel.includes(v.id));nav.sel=null;save();R();
   }else if(a=='dp'){
     if(!arm())return;db.props=db.props.filter(x=>x.id!=nav.p);save();go({v:'home'});
   }else if(a=='dv'){
