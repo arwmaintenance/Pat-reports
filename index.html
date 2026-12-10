@@ -124,9 +124,11 @@ function H(m){
 ${[...db.props].sort((a,b)=>a.addr.localeCompare(b.addr,undefined,{numeric:true})).map(p=>{const last=[...p.visits].sort((a,b)=>b.date.localeCompare(a.date))[0];return`<button class="item" data-a="pr" data-id="${p.id}"><span><b>${E(p.addr)}</b><br><span class="sub">${p.visits.length} ${p.visits.length==1?'visit':'visits'}${last?' · last tested '+fd(last.date):''}</span></span><span>›</span></button>`}).join('')||'<p class="sub">No properties yet. Add the first one below.</p>'}
 <div class="card"><div class="row"><input id="a1" placeholder="Property address" style="flex:1 1 240px"><button data-a="addp">Add property</button></div></div>
 <h2>Backup</h2>
-<div class="card"><p class="sub" style="margin-top:0">Your data is stored only in this browser. Now and then, show the backup text and paste it somewhere safe, like a note or an email to yourself.</p>
-<textarea id="bk" rows="3" style="width:100%"></textarea>
-<div class="row" style="margin-top:8px"><button class="g" data-a="exp">Show backup text</button><button class="g" data-a="imp">Restore from text</button></div></div>`;
+<div class="card"><p class="sub" style="margin-top:0">Your data is stored only on this device. Save a backup file now and then, and keep it in Files or iCloud Drive.</p>
+<div class="row"><button data-a="bsave">Save backup file</button><button class="g" data-a="brest">Restore from file</button></div>
+<input type="file" id="bf" accept=".json,application/json" hidden>
+<div class="sub" style="margin-top:8px">Last backup: ${db.lb?fd(db.lb):'none yet'}</div>
+<div class="sub" id="bmsg" style="margin-top:6px"></div></div>`;
 }
 
 function P(m){
@@ -232,6 +234,12 @@ document.addEventListener('click',e=>{
     const tr=b.closest('tr'),r=gv().rows[+tr.dataset.i],inp=tr.querySelector('[data-k="ins"]');
     r.ins=String(r.ins).startsWith('>')?String(r.ins).slice(1):'>'+r.ins;
     inp.value=r.ins;pfu(tr,r);save();inp.focus();
+  }else if(a=='bsave'){
+    bsave();
+  }else if(a=='brest'){
+    $('#bf').click();
+  }else if(a=='bconf'){
+    if(!pend)return;mig(pend);db=pend;pend=null;save();R();msg('Backup restored.');
   }else if(a=='sel'){
     nav.sel=nav.sel?null:[];R();
   }else if(a=='tog'){
@@ -260,6 +268,38 @@ document.addEventListener('click',e=>{
     if(!arm('Tap again to replace all data'))return;
     mig(o);db=o;save();R();
   }
+});
+const msg=t=>{const e=$('#bmsg');if(e)e.textContent=t};
+let pend=null;
+async function bsave(){
+  const name='pat-reports-backup-'+iso(new Date())+'.json';
+  const blob=new Blob([JSON.stringify(db)],{type:'application/json'});
+  try{
+    const file=new File([blob],name,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:name});
+      db.lb=iso(new Date());save();R();msg('Backup file created. If you chose Save to Files, it is safe there.');
+      return;
+    }
+  }catch(e){if(e&&e.name==='AbortError')return}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),5000);
+  db.lb=iso(new Date());save();R();msg('Backup file saved to your Downloads.');
+}
+document.addEventListener('change',e=>{
+  const t=e.target;if(t.id!=='bf')return;
+  const f=t.files&&t.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    let o;try{o=JSON.parse(rd.result)}catch(x){}
+    t.value='';
+    if(!o||!(Array.isArray(o.landlords)||Array.isArray(o.props))){msg('That file is not a PAT backup.');return}
+    const n=o.props?o.props.length:o.landlords.reduce((a,l)=>a+l.props.length,0);
+    pend=o;
+    $('#bmsg').innerHTML='Backup found with '+n+(n==1?' property':' properties')+'. <button class="d" data-a="bconf">Replace all data with this backup</button>';
+  };
+  rd.readAsText(f);
 });
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 R();
