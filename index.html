@@ -33,7 +33,7 @@ input,textarea{background:var(--card);border:1px solid var(--line);border-radius
 .hd label{display:block;font-size:12px;color:var(--mute);margin-bottom:2px}
 .hd input{width:100%}
 .tw{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
-table{border-collapse:collapse;table-layout:fixed;width:1142px;background:var(--card)}
+table{border-collapse:collapse;table-layout:fixed;width:100%;min-width:900px;background:var(--card)}
 th{font-size:11px;font-weight:600;background:var(--shade);border:1px solid var(--line);padding:5px 3px}
 td{border:1px solid var(--line);padding:0;height:38px;vertical-align:middle}
 td.id{text-align:center;font-size:13px;color:var(--mute)}
@@ -86,8 +86,8 @@ const mig=o=>{
 mig(db);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
 save();
-const FK=['desc','loc','man','ser','cls','fuse','ebc','ebo','ins','load','leak','com'];
-const NUM=['fuse','ebc','ebo','ins','load','leak'];
+const FK=['desc','loc','man','ser','cls','fuse','ebo','ins','com'];
+const NUM=['fuse','ebo','ins'];
 const NR=()=>{const r={id:uid(),pf:''};FK.forEach(k=>r[k]='');return r};
 let nav={v:'home'};
 const gp=()=>db.props.find(p=>p.id==nav.p),gv=()=>gp().visits.find(v=>v.id==nav.i);
@@ -96,10 +96,9 @@ const gp=()=>db.props.find(p=>p.id==nav.p),gv=()=>gp().visits.find(v=>v.id==nav.
 function auto(r){
   const c2=/2|II/i.test(r.cls);
   const n=x=>{const v=parseFloat(String(x).replace(',','.').replace(/[<>]/g,''));return isNaN(v)?null:v};
-  const eb=n(r.ebo),ins=n(r.ins),lk=n(r.leak);let seen=0,fails=0;
+  const eb=n(r.ebo),ins=n(r.ins);let seen=0,fails=0;
   if(eb!==null){seen++;if(eb>0.1)fails++}
   if(ins!==null){seen++;if(ins<(c2?2:1))fails++}
-  if(lk!==null){seen++;if(lk>(c2?0.25:3.5))fails++}
   return seen?(fails?'f':'p'):'';
 }
 const cnt=v=>{let p=0,f=0;v.rows.forEach(r=>{const s=r.pf||auto(r);if(s=='p')p++;if(s=='f')f++});return p+' pass, '+f+' fail'};
@@ -162,8 +161,8 @@ function V(m){
 <h1>Portable appliance test certificate</h1>
 <div class="hd">${f('cust','Customer')}${f('contact','Contact name')}${f('addr','Address')}${f('date','Date of test','date')}${f('next','Next test date','date')}${f('eng','Engineer')}${f('make','Make of PAT tester')}${f('model','Model')}${f('serial','Serial no.')}${f('cal','Date calibrated','date')}</div>
 <div class="tw"><table>
-<colgroup><col style="width:34px"><col style="width:150px"><col style="width:100px"><col style="width:100px"><col style="width:100px"><col style="width:44px"><col style="width:48px"><col style="width:62px"><col style="width:62px"><col style="width:62px"><col style="width:52px"><col style="width:52px"><col style="width:170px"><col style="width:36px"><col style="width:36px"><col class="np" style="width:34px"></colgroup>
-<thead><tr><th>ID</th><th>Description</th><th>Location</th><th>Manufacturer</th><th>Serial no.</th><th>Class</th><th>Fuse A</th><th>Earth bond test current</th><th>Earth bond Ω</th><th>Insulation MΩ</th><th>Load</th><th>Leak mA</th><th>Comments (01 fuse, 02 refit plug, 03 replace plug)</th><th>✓</th><th>✗</th><th class="np"></th></tr></thead>
+<colgroup><col style="width:34px"><col style="width:150px"><col style="width:100px"><col style="width:100px"><col style="width:100px"><col style="width:44px"><col style="width:48px"><col style="width:70px"><col style="width:70px"><col style="width:220px"><col style="width:36px"><col style="width:36px"><col class="np" style="width:34px"></colgroup>
+<thead><tr><th>ID</th><th>Description</th><th>Location</th><th>Manufacturer</th><th>Serial no.</th><th>Class</th><th>Fuse A</th><th>Earth bond Ω</th><th>Insulation MΩ</th><th>Comments (01 fuse, 02 refit plug, 03 replace plug)</th><th>✓</th><th>✗</th><th class="np"></th></tr></thead>
 <tbody>${v.rows.map(RH).join('')}</tbody></table></div>
 <div class="sub hint" id="sum"></div>
 <div class="row np"><button class="g" data-a="addr" data-n="1">Add a row</button><button class="g" data-a="addr" data-n="5">Add 5 rows</button><button data-a="print">Print / save as PDF</button></div>
