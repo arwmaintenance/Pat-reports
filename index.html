@@ -59,7 +59,9 @@ main{padding:0;max-width:none}
 h1{font-size:18px;margin:0 0 6px}
 .tw{overflow:visible;border:0}
 table{width:100%;font-size:9px}
-th{font-size:7.5px}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+th{font-size:7.5px;background:#1b3a6b!important;color:#fff!important}
+td.id{background:#1b3a6b!important;color:#fff!important;font-size:10px;font-weight:600}
 td{height:22px}
 td input,td select,.hd input{border:0;padding:0 2px;font-size:10px;-webkit-appearance:none;appearance:none}
 td input,td select{height:20px;line-height:20px}
@@ -129,20 +131,43 @@ const cnt=v=>{let p=0,f=0;v.rows.forEach(r=>{const s=r.pf||auto(r);if(s=='p')p++
 
 function R(top){
   const m=$('main');
-  ({home:H,pr:P,vis:V})[nav.v](m);
+  ({home:H,set:S,pr:P,vis:V})[nav.v](m);
   if(top)scrollTo(0,0);
 }
 const go=n=>{nav=n;R(true)};
 
+let Q='',SORT='az';
+const lastV=p=>[...p.visits].sort((a,b)=>b.date.localeCompare(a.date))[0];
+const dueOf=p=>{const v=lastV(p);return v&&v.next?v.next:''};
+const byAddr=(a,b)=>a.addr.localeCompare(b.addr,undefined,{numeric:true});
+function PL(){
+  const el=$('#plist');if(!el)return;
+  const q=Q.trim().toLowerCase(),td=iso(new Date());
+  const ps=db.props.filter(p=>!q||(p.addr+' '+(p.cust||'')).toLowerCase().includes(q));
+  if(SORT=='due')ps.sort((a,b)=>(dueOf(a)||'9999').localeCompare(dueOf(b)||'9999')||byAddr(a,b));
+  else ps.sort(byAddr);
+  $('#pcount').textContent=q?ps.length+' of '+db.props.length+' properties':db.props.length+(db.props.length==1?' property':' properties');
+  el.innerHTML=ps.map(p=>{
+    const d=dueOf(p),over=d&&d<td;
+    return`<button class="item" data-a="pr" data-id="${p.id}"><span><b>${E(p.addr)}</b><br><span class="sub${over?' f':''}">${d?'Next test due '+fd(d)+(over?' (overdue)':''):'Not tested yet'}</span></span><span>›</span></button>`;
+  }).join('')||`<p class="sub">${db.props.length?'No properties match your search.':'No properties yet. Tap Add property.'}</p>`;
+}
 function H(m){
+  m.innerHTML=`<div class="row" style="justify-content:space-between;align-items:center"><h1 style="margin:8px 0">PAT reports</h1><button class="g" data-a="set">Settings</button></div>
+<div class="row" style="margin-bottom:10px"><input id="q" type="search" value="${E(Q)}" placeholder="Search address or customer" autocapitalize="off" autocorrect="off" style="flex:1 1 240px"><button data-a="addform">+ Add property</button></div>
+<div class="card" id="addbox" hidden><div class="row"><input id="a1" placeholder="Property address" style="flex:1 1 240px"><button data-a="addp">Add</button></div></div>
+<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><span class="sub" id="pcount"></span><span class="row" style="gap:6px"><button class="${SORT=='az'?'':'g'}" data-a="sort" data-id="az" style="min-height:36px;padding:4px 12px">A to Z</button><button class="${SORT=='due'?'':'g'}" data-a="sort" data-id="due" style="min-height:36px;padding:4px 12px">Due first</button></span></div>
+<div id="plist"></div>`;
+  PL();
+}
+
+function S(m){
   const t=db.tester;
-  m.innerHTML=`<h1>PAT reports</h1>
+  m.innerHTML=`<button class="g" data-a="home">‹ Properties</button>
+<h1>Settings</h1>
 <div class="card"><b>Tester defaults</b>
 <div class="row" style="margin-top:8px">${[['make','Make'],['model','Model'],['serial','Serial no.'],['eng','Engineer']].map(([k,n])=>`<label class="sub">${n}<br><input data-t="${k}" value="${E(t[k])}"></label>`).join('')}</div>
 <div class="sub" style="margin-top:6px">The calibration date is never saved. Enter it on every report.</div></div>
-<h2>Properties</h2>
-${[...db.props].sort((a,b)=>a.addr.localeCompare(b.addr,undefined,{numeric:true})).map(p=>{const last=[...p.visits].sort((a,b)=>b.date.localeCompare(a.date))[0];return`<button class="item" data-a="pr" data-id="${p.id}"><span><b>${E(p.addr)}</b><br><span class="sub">${p.visits.length} ${p.visits.length==1?'visit':'visits'}${last?' · last tested '+fd(last.date):''}</span></span><span>›</span></button>`}).join('')||'<p class="sub">No properties yet. Add the first one below.</p>'}
-<div class="card"><div class="row"><input id="a1" placeholder="Property address" style="flex:1 1 240px"><button data-a="addp">Add property</button></div></div>
 <h2>Sync</h2>
 <div class="card"><p class="sub" style="margin-top:0">Keeps a copy of your properties and tests in a private GitHub repository, and fetches them on other devices. It still works with no signal and syncs the next time you are online.</p>
 <div class="row"><label class="sub" style="flex:1 1 200px">Private repository (owner/name)<br><input id="sr" value="${E(sc().repo||'')}" placeholder="yourname/pat-data" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:100%"></label><label class="sub" style="flex:1 1 200px">Access token<br><input id="stk" type="password" placeholder="${sc().tok?'Saved. Type to replace.':'github_pat_...'}" autocapitalize="off" autocorrect="off" style="width:100%"></label></div>
@@ -209,6 +234,7 @@ function V(m){
 
 document.addEventListener('input',e=>{
   const t=e.target,d=t.dataset;
+  if(t.id=='q'){Q=t.value;PL();return}
   if(d.t){db.tester[d.t]=t.value;db.tmt=Date.now();save();return}
   if(d.p){gp()[d.p]=t.value;save();return}
   if(nav.v!='vis')return;
@@ -258,6 +284,9 @@ document.addEventListener('click',e=>{
   };
   if(a=='print')window.print();
   else if(a=='home')go({v:'home'});
+  else if(a=='set')go({v:'set'});
+  else if(a=='sort'){SORT=id;R();}
+  else if(a=='addform'){const bx=$('#addbox');bx.hidden=!bx.hidden;if(!bx.hidden)$('#a1').focus();}
   else if(a=='pr')go({v:'pr',p:id});
   else if(a=='vis')go({v:'vis',p:nav.p,i:id});
   else if(a=='addp'){
