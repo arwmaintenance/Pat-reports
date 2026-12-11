@@ -30,11 +30,14 @@ button.d{background:var(--bad)}
 input,textarea{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;min-width:0}
 .item{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);margin-bottom:8px;border-radius:12px;padding:14px}
 .sub{color:var(--mute);font-size:14px}
-.hd{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-bottom:10px}
+.hd{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.hd>div{min-width:0}
 .hd label{display:block;font-size:12px;color:var(--mute);margin-bottom:2px}
-.hd input{width:100%}
+.hd input{display:block;width:100%;min-width:0;max-width:100%}
+.hd input[type=date]{-webkit-appearance:none;appearance:none;min-height:42px;text-align:left}
+@media(max-width:820px){.hd{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tw{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
-table{border-collapse:collapse;table-layout:fixed;width:100%;min-width:900px;background:var(--card)}
+table{border-collapse:collapse;table-layout:fixed;width:100%;min-width:820px;background:var(--card)}
 th{font-size:11px;font-weight:600;background:var(--shade);border:1px solid var(--line);padding:5px 3px}
 td{border:1px solid var(--line);padding:0;height:38px;vertical-align:middle}
 td.id{text-align:center;font-size:13px;color:var(--mute)}
@@ -56,7 +59,7 @@ td.pf{text-align:center;font-weight:700;font-size:20px;cursor:pointer;user-selec
 .tot{font-size:15px;font-weight:600;margin:10px 0}
 .cm{display:flex;align-items:center;gap:2px;padding-left:2px}
 .cm input{flex:1;min-width:0;width:auto}
-button.cs{padding:0 6px;font-size:12px}
+button.cs{padding:0 4px;font-size:11px;height:28px}
 button.cs.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .hint{margin:8px 0}
 @media print{
@@ -301,7 +304,9 @@ async function pdfShare(){
   set(em?'PDF ready. Office emails copied: '+em+'. Paste them into the To box.':'PDF ready. Add the office emails in Settings and they will be copied here for you.');
   try{
     if(navigator.canShare&&navigator.canShare({files:[file]})){
-      await navigator.share({files:[file],title:subject,text:subject});
+      const dt=new Date(v.date+'T12:00:00'),ds=isNaN(dt)?fd(v.date):dt.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+      const note='Here is the PAT report, done on '+ds+' for the property at '+(v.addr||p.addr)+'.';
+      await navigator.share({files:[file],title:subject,text:note});
       return;
     }
   }catch(e){if(e&&e.name==='AbortError')return}
@@ -320,8 +325,8 @@ function V(m){
 <datalist id="locs">${LOCS.map(x=>`<option value="${x}">`).join('')}</datalist>
 <div class="np card"><b>Quick add</b><div class="row" style="margin-top:8px;gap:6px">${QA.map((q,i)=>`<button class="g" data-a="qa" data-id="${i}" style="min-height:40px">${q[0]}</button>`).join('')}</div></div>
 <div class="tw"><table>
-<colgroup><col style="width:34px"><col style="width:150px"><col style="width:100px"><col style="width:100px"><col style="width:100px"><col style="width:44px"><col style="width:48px"><col style="width:120px"><col style="width:100px"><col style="width:270px"><col style="width:36px"><col style="width:36px"><col class="np" style="width:34px"></colgroup>
-<thead><tr><th>ID</th><th>Description</th><th>Location</th><th>Manufacturer</th><th>Serial no.</th><th>Class</th><th>Fuse A</th><th>Earth bond Ω</th><th>Insulation MΩ</th><th>Comments</th><th>✓</th><th>✗</th><th class="np"></th></tr></thead>
+<colgroup><col style="width:3%"><col style="width:12%"><col style="width:9%"><col style="width:10%"><col style="width:9%"><col style="width:5%"><col style="width:5%"><col style="width:11%"><col style="width:10%"><col style="width:16%"><col style="width:3.5%"><col style="width:3.5%"><col class="np" style="width:3%"></colgroup>
+<thead><tr><th>ID</th><th>Description</th><th>Location</th><th>Manufacturer</th><th>Serial no.</th><th>Class</th><th>Fuse A</th><th>Earth bond Ω</th><th>Insulation MΩ</th><th>Comments<br><span style="font-weight:400">01 Replace incorrect fuse, 02 Refit plug, 03 Replace plug</span></th><th>✓</th><th>✗</th><th class="np"></th></tr></thead>
 <tbody>${v.rows.map(RH).join('')}</tbody></table></div>
 <div class="tot hint" id="sum"></div>
 <div class="row np"><button data-a="pdf">Email / save PDF</button><button class="g" data-a="addr" data-n="1">Add a row</button><button class="g" data-a="addr" data-n="5">Add 5 rows</button><button class="g" data-a="print">Print</button></div>
@@ -382,7 +387,7 @@ document.addEventListener('click',e=>{
     b.dataset.arm=1;const t=b.textContent;b.textContent=msg||'Tap again to delete';
     setTimeout(()=>{delete b.dataset.arm;b.textContent=t},3000);return false;
   };
-  if(a=='print')window.print();
+  if(a=='print')pdfOpen();
   else if(a=='home')go({v:'home'});
   else if(a=='set')go({v:'set'});
   else if(a=='sort'){SORT=id;R();}
@@ -464,6 +469,16 @@ document.addEventListener('click',e=>{
 });
 
 const msg=t=>{const e=$('#bmsg');if(e)e.textContent=t};
+function pdfOpen(){
+  const pm=t=>{const e=$('#pmsg');if(e)e.textContent=t};
+  const doc=pdfDoc(gv());
+  if(!doc){pm('The PDF tools did not load. Open the app once with signal, then try again.');return}
+  const u=URL.createObjectURL(doc.output('blob'));
+  const w=window.open(u,'_blank');
+  if(!w){const a=document.createElement('a');a.href=u;a.download='PAT certificate.pdf';document.body.appendChild(a);a.click();a.remove()}
+  pm('PDF opened in landscape. Use the share button, then Print.');
+  setTimeout(()=>URL.revokeObjectURL(u),120000);
+}
 let pend=null;
 async function bsave(){
   const name='pat-reports-backup-'+iso(new Date())+'.json';
