@@ -43,6 +43,10 @@ td select{padding:0 2px}
 td select option{background:var(--card);color:var(--ink)}
 .ins{display:flex;align-items:center;gap:3px;padding-left:3px}
 .ins input{flex:1;min-width:0;width:auto}
+.eb{display:flex;align-items:center;gap:2px;padding-left:2px}
+.eb input{flex:1;min-width:0;width:auto}
+.eb input.len{flex:0 0 34px;border-left:1px solid var(--line);text-align:center}
+.eb .lim{flex:none;font-size:10px;color:var(--mute);padding-right:3px}
 button.gt{flex:none;min-height:0;height:30px;padding:0 9px;background:var(--shade);color:var(--ink);border:1px solid var(--line);font-size:15px}
 td.pf{text-align:center;font-weight:700;font-size:20px;cursor:pointer;user-select:none}
 .p{color:var(--ok)}.f{color:var(--bad)}.au{opacity:.5}
@@ -106,11 +110,18 @@ let nav={v:'home'};
 const gp=()=>db.props.find(p=>p.id==nav.p),gv=()=>gp().visits.find(v=>v.id==nav.i);
 
 /* Suggested pass/fail from the readings entered. Class II = 2 or II, anything else is treated as Class I. */
+/* Earth bond limit: 0.1 ohm, or for a lead 0.1 plus 0.1 per 7.5 m of cable, capped at 0.5 ohm. */
+function ebLimit(r){
+  if(r.cls!=='Lead')return 0.1;
+  const L=parseFloat(String(r.len||'').replace(',','.'));
+  if(isNaN(L)||L<=0)return 0.1;
+  return Math.min(0.5,Math.round((0.1+0.1*Math.floor(L/7.5))*100)/100);
+}
 function auto(r){
   const c2=/2|II/i.test(r.cls);
   const n=x=>{const v=parseFloat(String(x).replace(',','.').replace(/[<>]/g,''));return isNaN(v)?null:v};
   const eb=n(r.ebo),ins=n(r.ins);let seen=0,fails=0;
-  if(eb!==null){seen++;if(eb>0.1)fails++}
+  if(eb!==null){seen++;if(eb>ebLimit(r)+1e-9)fails++}
   if(ins!==null){seen++;if(ins<(c2?2:1))fails++}
   return seen?(fails?'f':'p'):'';
 }
@@ -157,9 +168,10 @@ ${vs.map(v=>{const on=nav.sel&&nav.sel.includes(v.id);return`<button class="item
 <button class="g" data-a="dp">Delete property</button>`;
 }
 
-const SEL={fuse:['13','10','5','3','Skip'],cls:['I','II']};
+const SEL={fuse:['13','10','5','3','Skip'],cls:['I','II','Lead']};
 const LOCS=['Kitchen','Lounge','Landing','Under stairs','Dining room','Utility room'];
 const CELL=(k,r)=>{
+  if(k=='ebo'&&r.cls==='Lead')return`<div class="eb"><input data-k="ebo" value="${E(r.ebo)}" inputmode="decimal"><input data-k="len" class="len" value="${E(r.len)}" inputmode="decimal" placeholder="m" title="Lead length in metres"><span class="lim">\u2264${ebLimit(r)}</span></div>`;
   if(k=='ins')return`<div class="ins"><button type="button" class="gt" data-a="gt" tabindex="-1">&gt;</button><input data-k="ins" value="${E(r.ins)}" inputmode="decimal"></div>`;
   if(!SEL[k])return`<input data-k="${k}" value="${E(r[k])}"${NUM.includes(k)?' inputmode="decimal"':''}${k=='loc'?' list="locs"':''}>`;
   const o=SEL[k].slice();if(r[k]&&!o.includes(r[k]))o.push(r[k]);
@@ -185,7 +197,7 @@ function V(m){
 <div class="hd">${f('cust','Customer')}${f('contact','Contact name')}${f('addr','Address')}${f('date','Date of test','date')}${f('next','Next test date','date')}${f('eng','Engineer')}${f('make','Make of PAT tester')}${f('model','Model')}${f('serial','Serial no.')}${f('cal','Date calibrated','date')}</div>
 <datalist id="locs">${LOCS.map(x=>`<option value="${x}">`).join('')}</datalist>
 <div class="tw"><table>
-<colgroup><col style="width:34px"><col style="width:150px"><col style="width:100px"><col style="width:100px"><col style="width:100px"><col style="width:44px"><col style="width:48px"><col style="width:70px"><col style="width:100px"><col style="width:200px"><col style="width:36px"><col style="width:36px"><col class="np" style="width:34px"></colgroup>
+<colgroup><col style="width:34px"><col style="width:150px"><col style="width:100px"><col style="width:100px"><col style="width:100px"><col style="width:44px"><col style="width:48px"><col style="width:120px"><col style="width:100px"><col style="width:200px"><col style="width:36px"><col style="width:36px"><col class="np" style="width:34px"></colgroup>
 <thead><tr><th>ID</th><th>Description</th><th>Location</th><th>Manufacturer</th><th>Serial no.</th><th>Class</th><th>Fuse A</th><th>Earth bond Ω</th><th>Insulation MΩ</th><th>Comments (01 fuse, 02 refit plug, 03 replace plug)</th><th>✓</th><th>✗</th><th class="np"></th></tr></thead>
 <tbody>${v.rows.map(RH).join('')}</tbody></table></div>
 <div class="sub hint" id="sum"></div>
@@ -214,7 +226,14 @@ document.addEventListener('input',e=>{
     if(d.k=='desc'&&!r.fuse&&!r.fm&&/washing|w\.?\s*machine|dryer|fridge|freez|dish\s*wash|microwave|kettle|toaster/i.test(t.value)){
       r.fuse='13';tr.querySelector('[data-k="fuse"]').value='13';
     }
-    if(d.k=='cls')r.cm=1;
+    if(d.k=='cls'){
+      r.cm=1;
+      if(t.value==='Lead'||t.value!=='Lead'&&tr.querySelector('.eb')){
+        const ix=+tr.dataset.i;tr.outerHTML=RH(r,ix);
+        pfu($('tr[data-i="'+ix+'"]'),r);save();return;
+      }
+    }
+    if(d.k=='len'){const l=tr.querySelector('.lim');if(l)l.textContent='\u2264'+ebLimit(r)}
     if(d.k=='desc'&&!r.cls&&!r.cm&&!/hair/i.test(t.value)&&/washing|w\.?\s*machine|dryer|fridge|freez|dish\s*wash|microwave/i.test(t.value)){
       r.cls='I';tr.querySelector('[data-k="cls"]').value='I';
     }
