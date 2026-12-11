@@ -233,7 +233,14 @@ document.addEventListener('input',e=>{
         pfu($('tr[data-i="'+ix+'"]'),r);save();return;
       }
     }
-    if(d.k=='len'){const l=tr.querySelector('.lim');if(l)l.textContent='\u2264'+ebLimit(r)}
+    if(d.k=='len'){
+      const l=tr.querySelector('.lim');if(l)l.textContent='\u2264'+ebLimit(r);
+      const tag=/Lead length [\d.,]+ ?m/i,L=String(t.value).trim().replace(/\s*m$/i,''),txt=L?'Lead length '+L+'m':'';
+      let c=r.com||'';
+      c=tag.test(c)?c.replace(tag,txt):(txt?(c?c+', ':'')+txt:c);
+      c=c.replace(/^[,\s]+|[,\s]+$/g,'').replace(/,\s*,/g,',');
+      r.com=c;tr.querySelector('[data-k="com"]').value=c;
+    }
     if(d.k=='desc'&&!r.cls&&!r.cm&&!/hair/i.test(t.value)&&/washing|w\.?\s*machine|dryer|fridge|freez|dish\s*wash|microwave/i.test(t.value)){
       r.cls='I';tr.querySelector('[data-k="cls"]').value='I';
     }
