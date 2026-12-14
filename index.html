@@ -61,6 +61,8 @@ td.pf{text-align:center;font-weight:700;font-size:20px;cursor:pointer;user-selec
 .cm input{flex:1;min-width:0;width:auto}
 button.cs{padding:0 4px;font-size:11px;height:28px}
 button.cs.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.w{color:#b54708}
+@media(prefers-color-scheme:dark){.w{color:#f5a524}}
 .hint{margin:8px 0}
 @media print{
 :root{--bg:#fff!important;--card:#fff!important;--ink:#000!important;--mute:#333!important;--line:#000!important;--shade:#ddd!important;--ok:#000!important;--bad:#000!important}
@@ -153,29 +155,126 @@ function R(top){
 }
 const go=n=>{nav=n;R(true)};
 
-let Q='',SORT='az';
+let Q='',SORT='az',TAB='todo',DAYS=(()=>{try{return +JSON.parse(localStorage.getItem('pat-ui')).days||60}catch(e){return 60}})();
 const lastV=p=>[...p.visits].sort((a,b)=>b.date.localeCompare(a.date))[0];
-const dueOf=p=>{const v=lastV(p);return v&&v.next?v.next:''};
 const byAddr=(a,b)=>a.addr.localeCompare(b.addr,undefined,{numeric:true});
+const daysTo=d=>Math.round((new Date(d+'T12:00:00')-new Date(iso(new Date())+'T12:00:00'))/864e5);
+/* A property is done until its next test is due within DAYS days. */
+function stat(p){
+  const v=lastV(p);
+  if(!v)return{k:'new',due:'',last:'',n:0};
+  const due=v.next||addYear(v.date),n=daysTo(due);
+  return{k:n<0?'over':(n<=DAYS?'soon':'done'),due:due,last:v.date,n:n};
+}
+const RANK={over:0,soon:1,new:2,done:3};
+const dueSort=(a,b)=>RANK[a.s.k]-RANK[b.s.k]||(a.s.due||'9').localeCompare(b.s.due||'9')||byAddr(a.p,b.p);
+const todoList=()=>db.props.map(p=>({p:p,s:stat(p)})).filter(x=>x.s.k!=='done').sort(dueSort);
+const stText=s=>s.k==='new'?'Not tested yet':s.k==='over'?'Overdue by '+(-s.n)+(-s.n==1?' day':' days'):s.k==='soon'?(s.n==0?'Due today':'Due in '+s.n+(s.n==1?' day':' days')):'';
 function PL(){
   const el=$('#plist');if(!el)return;
-  const q=Q.trim().toLowerCase(),td=iso(new Date());
-  const ps=db.props.filter(p=>!q||(p.addr+' '+(p.cust||'')).toLowerCase().includes(q));
-  if(SORT=='due')ps.sort((a,b)=>(dueOf(a)||'9999').localeCompare(dueOf(b)||'9999')||byAddr(a,b));
-  else ps.sort(byAddr);
-  $('#pcount').textContent=q?ps.length+' of '+db.props.length+' properties':db.props.length+(db.props.length==1?' property':' properties');
-  el.innerHTML=ps.map(p=>{
-    const d=dueOf(p),over=d&&d<td;
-    return`<button class="item" data-a="pr" data-id="${p.id}"><span><b>${E(p.addr)}</b><br><span class="sub${over?' f':''}">${d?'Next test due '+fd(d)+(over?' (overdue)':''):'Not tested yet'}</span></span><span>›</span></button>`;
-  }).join('')||`<p class="sub">${db.props.length?'No properties match your search.':'No properties yet. Tap Add property.'}</p>`;
+  const q=Q.trim().toLowerCase();
+  const all=db.props.map(p=>({p:p,s:stat(p)}));
+  let L;
+  if(q)L=all.filter(x=>(x.p.addr+' '+(x.p.cust||'')).toLowerCase().includes(q));
+  else L=all.filter(x=>TAB==='all'||(TAB==='todo'?x.s.k!=='done':x.s.k==='done'));
+  if(!q&&TAB==='todo')L.sort(dueSort);
+  else if(SORT==='due')L.sort((a,b)=>(a.s.due||'9999').localeCompare(b.s.due||'9999')||byAddr(a.p,b.p));
+  else L.sort((a,b)=>byAddr(a.p,b.p));
+  const pc=$('#pcount');
+  if(pc)pc.textContent=q?L.length+' of '+db.props.length+' properties match (searching all)':L.length+(L.length==1?' property':' properties');
+  el.innerHTML=L.map(x=>{
+    const p=x.p,s=x.s;let t,c='';
+    if(s.k==='done')t='Tested '+fd(s.last)+' \u00b7 next due '+fd(s.due);
+    else if(s.k==='new')t=stText(s);
+    else{t=stText(s)+' \u00b7 due '+fd(s.due);c=s.k==='over'?' f':' w'}
+    return`<button class="item" data-a="pr" data-id="${p.id}"><span><b>${E(p.addr)}</b><br><span class="sub${c}">${t}</span></span><span>\u203a</span></button>`;
+  }).join('')||`<p class="sub">${db.props.length?(q?'No properties match your search.':(TAB==='todo'?'Nothing is due. Nice work.':'Nothing here yet.')):'No properties yet. Tap Add property.'}</p>`;
 }
 function H(m){
+  const cn={todo:0,done:0,all:db.props.length};
+  db.props.forEach(p=>{cn[stat(p).k==='done'?'done':'todo']++});
+  const sb='min-height:36px;padding:4px 12px';
+  const tabs=[['todo','To test'],['done','Done'],['all','All']].map(a=>`<button class="${TAB===a[0]?'':'g'}" data-a="tab" data-id="${a[0]}" style="flex:1 1 0">${a[1]} (${cn[a[0]]})</button>`).join('');
+  const bar=TAB==='todo'
+    ?`<div class="row" style="margin-bottom:6px;align-items:center;gap:6px"><span class="sub">Due within</span>${[30,60,90].map(d=>`<button class="${DAYS===d?'':'g'}" data-a="days" data-id="${d}" style="${sb}">${d} days</button>`).join('')}<span style="flex:1"></span><button class="g" data-a="dlprint" style="${sb}">Print list</button><button class="g" data-a="dlshare" style="${sb}">Share PDF</button></div>`
+    :`<div class="row" style="margin-bottom:6px;justify-content:flex-end;gap:6px"><button class="${SORT==='az'?'':'g'}" data-a="sort" data-id="az" style="${sb}">A to Z</button><button class="${SORT==='due'?'':'g'}" data-a="sort" data-id="due" style="${sb}">Due first</button></div>`;
   m.innerHTML=`<div class="cb" style="justify-content:space-between"><div class="row" style="gap:12px;flex-wrap:nowrap;align-items:center"><img src="${LOGO}" alt="ARW Property Solutions"><span class="ct">PAT reports</span></div><button data-a="set" style="background:rgba(255,255,255,.2)">Settings</button></div>
 <div class="row" style="margin-bottom:10px"><input id="q" type="search" value="${E(Q)}" placeholder="Search address or customer" autocapitalize="off" autocorrect="off" style="flex:1 1 240px"><button data-a="addform">+ Add property</button></div>
 <div class="card" id="addbox" hidden><div class="row"><input id="a1" placeholder="Property address" style="flex:1 1 240px"><button data-a="addp">Add</button></div></div>
-<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><span class="sub" id="pcount"></span><span class="row" style="gap:6px"><button class="${SORT=='az'?'':'g'}" data-a="sort" data-id="az" style="min-height:36px;padding:4px 12px">A to Z</button><button class="${SORT=='due'?'':'g'}" data-a="sort" data-id="due" style="min-height:36px;padding:4px 12px">Due first</button></span></div>
+<div class="row" style="gap:6px;margin-bottom:8px;flex-wrap:nowrap">${tabs}</div>
+${bar}
+<div class="sub" id="dmsg"></div>
+<div class="sub" id="pcount" style="margin:4px 0 8px"></div>
 <div id="plist"></div>`;
   PL();
+}
+
+/* ---- printable list of properties that are due ---- */
+function dueDoc(){
+  const J=window.jspdf&&window.jspdf.jsPDF;
+  if(!J)return null;
+  const doc=new J({orientation:'landscape',unit:'mm',format:'a4'});
+  if(typeof doc.autoTable!=='function')return null;
+  const W=297,H=210,M=8,BL=[57,85,141];
+  doc.setFillColor(BL[0],BL[1],BL[2]);doc.rect(M,M,W-2*M,16,'F');
+  try{doc.addImage(LOGO,'PNG',M+1.5,M+0.8,13.3,14.4)}catch(e){}
+  doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(15);
+  doc.text('Properties due for PAT testing',M+20,M+10.3);
+  const L=todoList();
+  const today=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+  doc.setTextColor(60,60,60);doc.setFont('helvetica','normal');doc.setFontSize(9.5);
+  doc.text('Overdue, due within the next '+DAYS+' days, and not yet tested. Printed '+today+'.',M,M+22);
+  const body=L.map((x,i)=>[String(i+1),x.p.addr,[x.p.cust,x.p.contact].filter(Boolean).join(' / '),x.s.last?fd(x.s.last):'Never',x.s.due?fd(x.s.due):'',stText(x.s),'']);
+  if(!body.length)body.push(['','Nothing is due.','','','','','']);
+  doc.autoTable({
+    startY:M+26,
+    head:[['#','Property','Customer / contact','Last tested','Due','Status','Notes']],
+    body:body,theme:'grid',margin:{left:M,right:M,bottom:14},
+    styles:{font:'helvetica',fontSize:9,cellPadding:1.8,lineColor:[0,0,0],lineWidth:0.2,textColor:[0,0,0],valign:'middle',minCellHeight:8},
+    headStyles:{fillColor:BL,textColor:[255,255,255],fontStyle:'bold',halign:'left',fontSize:8.5},
+    alternateRowStyles:{fillColor:[241,244,250]},
+    columnStyles:{0:{cellWidth:10,halign:'center'},1:{cellWidth:84},2:{cellWidth:56},3:{cellWidth:26},4:{cellWidth:26},5:{cellWidth:36}},
+    didParseCell:d=>{
+      if(d.section!=='body'||d.column.index!==5)return;
+      const k=L[d.row.index]&&L[d.row.index].s.k;
+      if(k==='over'){d.cell.styles.textColor=[180,35,24];d.cell.styles.fontStyle='bold'}
+      else if(k==='soon'){d.cell.styles.textColor=[181,71,8]}
+    }
+  });
+  const N=doc.getNumberOfPages();
+  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(0,0,0);
+  for(let i=1;i<=N;i++){doc.setPage(i);doc.text(L.length+(L.length==1?' property':' properties')+' on this list',M,H-6);doc.text('Page '+i+' of '+N,W-M,H-6,{align:'right'})}
+  return doc;
+}
+function dueOpen(){
+  const pm=t=>{const e=$('#dmsg');if(e)e.textContent=t};
+  const doc=dueDoc();
+  if(!doc){pm('The PDF tools did not load. Open the app once with signal, then try again.');return}
+  const u=URL.createObjectURL(doc.output('blob'));
+  const w=window.open(u,'_blank');
+  if(w)pm('List opened. Use the share button, then Print.');
+  else{
+    const a=document.createElement('a');a.href=u;a.download='PAT due list.pdf';document.body.appendChild(a);a.click();a.remove();
+    pm("PDF created. If nothing opened, use the page's Export to PDF option instead.");
+  }
+  setTimeout(()=>URL.revokeObjectURL(u),120000);
+}
+async function dueShare(){
+  const pm=t=>{const e=$('#dmsg');if(e)e.textContent=t};
+  const doc=dueDoc();
+  if(!doc){pm('The PDF tools did not load. Open the app once with signal, then try again.');return}
+  const name='PAT due list - '+iso(new Date())+'.pdf';
+  const blob=doc.output('blob'),file=new File([blob],name,{type:'application/pdf'});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:'PAT due list',text:'Properties due for PAT testing.'});
+      return;
+    }
+  }catch(e){if(e&&e.name==='AbortError')return}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),5000);
+  pm("PDF created. If nothing saved or shared, use the page's Export to PDF option instead.");
 }
 
 function S(m){
@@ -433,6 +532,14 @@ document.addEventListener('click',e=>{
     if(!arm())return;(db.dl=db.dl||{})[nav.p]=Date.now();db.props=db.props.filter(x=>x.id!=nav.p);save();go({v:'home'});
   }else if(a=='dv'){
     if(!arm())return;(db.dl=db.dl||{})[nav.i]=Date.now();const p=gp();p.visits=p.visits.filter(x=>x.id!=nav.i);save();go({v:'pr',p:nav.p});
+  }else if(a=='tab'){
+    TAB=id;R();
+  }else if(a=='days'){
+    DAYS=+id;try{localStorage.setItem('pat-ui',JSON.stringify({days:DAYS}))}catch(x){}R();
+  }else if(a=='dlprint'){
+    dueOpen();
+  }else if(a=='dlshare'){
+    dueShare();
   }else if(a=='qa'){
     const v=gv(),q=QA[+id];
     let r=v.rows.find(x=>!used(x));
